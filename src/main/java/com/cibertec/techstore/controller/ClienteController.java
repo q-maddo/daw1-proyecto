@@ -1,0 +1,53 @@
+package com.cibertec.techstore.controller;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.cibertec.techstore.model.Cliente;
+import com.cibertec.techstore.service.ClienteService;
+
+@RestController
+@RequestMapping("/api/clientes")
+@CrossOrigin(origins = "*")
+public class ClienteController {
+
+    @Autowired
+    private ClienteService service;
+
+    @GetMapping
+    public List<Cliente> listar() {
+        return service.listar();
+    }
+
+    @GetMapping("/buscar")
+    public List<Cliente> buscar(@RequestParam String texto) {
+        return service.buscar(texto);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Cliente> buscarPorId(@PathVariable Integer id) {
+        Cliente c = service.buscarPorId(id);
+        return c == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(c);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Cliente agregar(@RequestBody Cliente cliente) {
+        return service.agregar(cliente);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Cliente> actualizar(@PathVariable Integer id, @RequestBody Cliente cliente) {
+        Cliente c = service.actualizar(id, cliente);
+        return c == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(c);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
+        return service.eliminar(id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+}

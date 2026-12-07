@@ -1,0 +1,50 @@
+package com.cibertec.techstore.service;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.cibertec.techstore.model.Usuario;
+import com.cibertec.techstore.repository.UsuarioRepository;
+
+@Service
+public class UsuarioService {
+
+    @Autowired
+    private UsuarioRepository repo;
+
+    public List<Usuario> listar() {
+        return repo.findAll();
+    }
+
+    public Usuario buscarPorId(Integer id) {
+        return repo.findById(id).orElse(null);
+    }
+
+    public Usuario agregar(Usuario usuario) {
+        usuario.setId(null);
+        return repo.save(usuario);
+    }
+
+    public Usuario actualizar(Integer id, Usuario usuario) {
+        Usuario actual = repo.findById(id).orElse(null);
+        if (actual == null) {
+            return null;
+        }
+        usuario.setId(id);
+        // Si no se envía clave nueva, se conserva la que ya tenía
+        if (usuario.getPassword() == null || usuario.getPassword().isBlank()) {
+            usuario.setPassword(actual.getPassword());
+        }
+        return repo.save(usuario);
+    }
+
+    public boolean eliminar(Integer id) {
+        if (!repo.existsById(id)) {
+            return false;
+        }
+        repo.deleteById(id);
+        return true;
+    }
+}
