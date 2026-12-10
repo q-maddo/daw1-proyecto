@@ -15,11 +15,12 @@ public class ProveedorService {
     private ProveedorRepository repo;
 
     public List<Proveedor> listar() {
-        return repo.findAll();
+        return repo.findByEstadoTrue();
     }
 
     public List<Proveedor> buscar(String texto) {
-        return repo.findByRazonSocialContainingIgnoreCaseOrRucContaining(texto, texto);
+        return repo.findByRazonSocialContainingIgnoreCaseOrRucContaining(texto, texto)
+                .stream().filter(Proveedor::getEstado).toList();
     }
 
     public Proveedor buscarPorId(Integer id) {
@@ -40,10 +41,12 @@ public class ProveedorService {
     }
 
     public boolean eliminar(Integer id) {
-        if (!repo.existsById(id)) {
+        Proveedor p = repo.findById(id).orElse(null);
+        if (p == null) {
             return false;
         }
-        repo.deleteById(id);
+        p.setEstado(false);
+        repo.save(p);
         return true;
     }
 }
