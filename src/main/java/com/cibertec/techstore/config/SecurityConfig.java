@@ -14,10 +14,20 @@ import org.springframework.security.web.SecurityFilterChain;
 import com.cibertec.techstore.model.Usuario;
 import com.cibertec.techstore.repository.UsuarioRepository;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+	    return new BCryptPasswordEncoder();
+	}
+
+	
     // Los usuarios se leen de la tabla "usuarios" (roles: ADMIN o CLIENTE)
     @Bean
     public UserDetailsService usuarios(UsuarioRepository repo) {
@@ -25,7 +35,7 @@ public class SecurityConfig {
             Usuario u = repo.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
             return User.withUsername(u.getUsername())
-                .password("{noop}" + u.getPassword())
+                .password(u.getPassword())
                 .roles(u.getTipoUsuario().getNombre())
                 .disabled(!u.getEstado())
                 .build();
