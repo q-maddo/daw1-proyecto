@@ -15,7 +15,7 @@ public class UsuarioService {
     private UsuarioRepository repo;
 
     public List<Usuario> listar() {
-        return repo.findAll();
+        return repo.findByEstadoTrue();
     }
 
     public Usuario buscarPorId(Integer id) {
@@ -41,10 +41,12 @@ public class UsuarioService {
     }
 
     public boolean eliminar(Integer id) {
-        if (!repo.existsById(id)) {
+        Usuario u = repo.findById(id).orElse(null);
+        if (u == null) {
             return false;
         }
-        repo.deleteById(id);
+        u.setEstado(false);
+        repo.save(u);
         return true;
     }
 }
