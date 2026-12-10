@@ -1,12 +1,18 @@
 package com.cibertec.techstore.service;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.cibertec.techstore.model.Cliente;
+import com.cibertec.techstore.model.TipoUsuario;
+import com.cibertec.techstore.model.Usuario;
 import com.cibertec.techstore.repository.ClienteRepository;
+import com.cibertec.techstore.repository.TipoUsuarioRepository;
+import com.cibertec.techstore.repository.UsuarioRepository;
 
 @Service
 public class ClienteService {
@@ -14,12 +20,18 @@ public class ClienteService {
     @Autowired
     private ClienteRepository repo;
 
+    @Autowired
+    private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private TipoUsuarioRepository tipoUsuarioRepo;
+
     public List<Cliente> listar() {
-        return repo.findAll();
+        return repo.findAll().stream().filter(Cliente::getEstado).toList();
     }
 
     public List<Cliente> buscar(String texto) {
-        return repo.buscarPorTexto(texto);
+        return repo.buscarPorTexto(texto).stream().filter(Cliente::getEstado).toList();
     }
 
     public Cliente buscarPorId(Integer id) {
@@ -32,18 +44,74 @@ public class ClienteService {
     }
 
     public Cliente actualizar(Integer id, Cliente cliente) {
-        if (!repo.existsById(id)) {
+        Cliente actual = repo.findById(id).orElse(null);
+        if (actual == null) {
             return null;
         }
         cliente.setId(id);
+        // El usuario no viaja en el JSON, así que se conserva el que ya tenía
+        cliente.setUsuario(actual.getUsuario());
         return repo.save(cliente);
     }
 
+    // Soft delete: no se borra la fila, solo se marca como inactiva
     public boolean eliminar(Integer id) {
-        if (!repo.existsById(id)) {
+        Cliente c = repo.findById(id).orElse(null);
+        if (c == null) {
             return false;
         }
-        repo.deleteById(id);
+        c.setEstado(false);
+        repo.save(c);
         return true;
+    }
+
+    // Registro desde la tienda: crea el usuario (rol CLIENTE) y el cliente en una sola transacción
+    @Transactional
+    public Cliente registrar(Map<String, String> datos) {
+        String username = texto(datos, "username");
+        String password = texto(datos, "password");
+        String nombres = texto(datos, "nombres");
+        String apellidos = texto(datos, "apellidos");
+        String dniRuc = texto(datos, "dniRuc");
+        String telefono = texto(datos, "telefono");
+
+        if (username.isEmpty() || password.isEmpty() || nombres.isEmpty() || dniRuc.isEmpty()) {
+            throw new IllegalArgumentException("Usuario, clave, nombres y DNI/RUC son obligatorios");
+        }
+        if (password.length() < 6) {
+            throw new IllegalArgumentException("La clave debe tener al menos 6 caracteres");
+        }
+        if (usuarioRepo.findByUsername(username).isPresent()) {
+            throw new IllegalArgumentException("Ese nombre de usuario ya existe");
+        }
+        if (repo.existsByDniRuc(dniRuc)) {
+            throw new IllegalArgumentException("Ya existe un cliente con ese DNI/RUC");
+        }
+
+        TipoUsuario tipo = tipoUsuarioRepo.findByNombre("CLIENTE")
+            .orElseThrow(() -> new IllegalArgumentException("No existe el rol CLIENTE"));
+
+        Usuario u = new Usuario();
+        u.setTipoUsuario(tipo);
+        u.setUsername(username);
+        u.setPassword(password);
+        u.setNombreCompleto((nombres + " " + apellidos).trim());
+        u.setEstado(true);
+        u = usuarioRepo.save(u);
+
+        Cliente c = new Cliente();
+        c.setDniRuc(dniRuc);
+        c.setNombres(nombres);
+        c.setApellidos(apellidos);
+        c.setTelefono(telefono);
+        c.setEstado(true);
+        c.setUsuario(u);
+        return repo.save(c);
+    }
+
+    // Lee un dato del JSON sin fallar si no viene
+    private String texto(Map<String, String> datos, String clave) {
+        String v = datos.get(clave);
+        return v == null ? "" : v.trim();
     }
 }
