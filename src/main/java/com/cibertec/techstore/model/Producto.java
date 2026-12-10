@@ -2,20 +2,8 @@ package com.cibertec.techstore.model;
 
 import java.math.BigDecimal;
 
-import org.hibernate.annotations.ManyToAny;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import jakarta.persistence.*;
+import lombok.*;
 
 @Entity
 @Table(name = "productos")
@@ -45,6 +33,13 @@ public class Producto {
 
     @Column(name = "tipo", length = 20, nullable = false)
     private String tipo;
+
+    // Texto y foto que se muestran en el catálogo y en el detalle
+    @Column(name = "descripcion", length = 500)
+    private String descripcion;
+
+    @Column(name = "imagen_url", length = 300)
+    private String imagenUrl;
 
     @Column(name = "precio_compra", nullable = false)
     private BigDecimal precioCompra;
