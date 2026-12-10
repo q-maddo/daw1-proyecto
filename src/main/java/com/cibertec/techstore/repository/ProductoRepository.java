@@ -15,6 +15,9 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
 
     List<Producto> findByCategoriaId(Integer idCategoria);
 
+    // Solo productos activos: lo usa el catálogo de la tienda
+    List<Producto> findByEstadoTrue();
+
     // Productos con stock por debajo o igual al mínimo
     @Query("SELECT p FROM Producto p WHERE p.stock <= p.stockMinimo AND p.estado = true")
     List<Producto> stockBajo();
