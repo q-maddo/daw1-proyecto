@@ -15,15 +15,17 @@ public class ProductoService {
     private ProductoRepository repo;
 
     public List<Producto> listar() {
-        return repo.findAll();
+        return repo.findByEstadoTrue();
     }
-
+    
     public List<Producto> buscar(String texto) {
-        return repo.findByNombreContainingIgnoreCaseOrCodigoSkuContainingIgnoreCase(texto, texto);
+        return repo.findByNombreContainingIgnoreCaseOrCodigoSkuContainingIgnoreCase(texto, texto)
+                .stream().filter(Producto::getEstado).toList();
     }
 
     public List<Producto> porCategoria(Integer idCategoria) {
-        return repo.findByCategoriaId(idCategoria);
+        return repo.findByCategoriaId(idCategoria)
+                .stream().filter(Producto::getEstado).toList();
     }
 
     public List<Producto> stockBajo() {
