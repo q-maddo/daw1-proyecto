@@ -1,5 +1,7 @@
 package com.cibertec.techstore.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -29,4 +31,10 @@ public class Cliente {
 
     @Column(name = "estado", nullable = false)
     private Boolean estado = true;
+
+    // Usuario con el que el cliente inicia sesión (no se muestra en el JSON)
+    @JsonIgnore
+    @OneToOne
+    @JoinColumn(name = "id_usuario")
+    private Usuario usuario;
 }
