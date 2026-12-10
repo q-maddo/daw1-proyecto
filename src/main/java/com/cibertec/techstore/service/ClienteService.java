@@ -14,6 +14,9 @@ import com.cibertec.techstore.repository.ClienteRepository;
 import com.cibertec.techstore.repository.TipoUsuarioRepository;
 import com.cibertec.techstore.repository.UsuarioRepository;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+
 @Service
 public class ClienteService {
 
@@ -25,6 +28,10 @@ public class ClienteService {
 
     @Autowired
     private TipoUsuarioRepository tipoUsuarioRepo;
+    
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
 
     public List<Cliente> listar() {
         return repo.findAll().stream().filter(Cliente::getEstado).toList();
@@ -97,7 +104,7 @@ public class ClienteService {
         Usuario u = new Usuario();
         u.setTipoUsuario(tipo);
         u.setUsername(username);
-        u.setPassword(password);
+        u.setPassword(passwordEncoder.encode(password));
         u.setNombreCompleto((nombres + " " + apellidos).trim());
         u.setEstado(true);
         u = usuarioRepo.save(u);
