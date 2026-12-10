@@ -48,10 +48,12 @@ public class ProductoService {
     }
 
     public boolean eliminar(Integer id) {
-        if (!repo.existsById(id)) {
+        Producto p = repo.findById(id).orElse(null);
+        if (p == null) {
             return false;
         }
-        repo.deleteById(id);
+        p.setEstado(false);
+        repo.save(p);
         return true;
     }
 }
