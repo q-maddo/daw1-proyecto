@@ -18,7 +18,7 @@ import com.cibertec.techstore.repository.UsuarioRepository;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    // Los usuarios ahora se leen de la tabla "usuarios"
+    // Los usuarios se leen de la tabla "usuarios" (roles: ADMIN o CLIENTE)
     @Bean
     public UserDetailsService usuarios(UsuarioRepository repo) {
         return username -> {
@@ -26,7 +26,7 @@ public class SecurityConfig {
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
             return User.withUsername(u.getUsername())
                 .password("{noop}" + u.getPassword())
-                .roles(u.getTipoUsuario().getNombre())   // ADMIN o VENDEDOR
+                .roles(u.getTipoUsuario().getNombre())
                 .disabled(!u.getEstado())
                 .build();
         };
@@ -38,18 +38,17 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                // cualquier usuario logueado (el front lo usará para saber su rol)
+                // Público: catálogo y registro de clientes
+                .requestMatchers(HttpMethod.GET, "/api/catalogo/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/registro").permitAll()
+                // Cualquier usuario logueado
                 .requestMatchers("/api/auth/**").authenticated()
-                // solo ADMIN
-                .requestMatchers("/api/usuarios/**", "/api/categorias/**",
-                        "/api/proveedores/**", "/api/compras/**",
-                        "/api/tipos-usuario/**", "/api/tipos-movimiento/**").hasRole("ADMIN")
-                // productos y kardex: ambos pueden ver, solo ADMIN modifica
-                .requestMatchers(HttpMethod.GET, "/api/productos/**", "/api/kardex/**")
-                        .hasAnyRole("ADMIN", "VENDEDOR")
-                // clientes y ventas: ambos con todo
-                .requestMatchers("/api/clientes/**", "/api/ventas/**")
-                        .hasAnyRole("ADMIN", "VENDEDOR")
+                // Pedidos: ver todos y entregar es solo ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/pedidos").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/pedidos/*/entregar").hasRole("ADMIN")
+                // El resto de pedidos (crear, mis pedidos, pagar, cancelar): CLIENTE o ADMIN
+                .requestMatchers("/api/pedidos/**").hasAnyRole("ADMIN", "CLIENTE")
+                // Todo lo demás (usuarios, productos, compras, ventas, kardex...) es solo ADMIN
                 .anyRequest().hasRole("ADMIN"))
             .httpBasic(Customizer.withDefaults());
         return http.build();
