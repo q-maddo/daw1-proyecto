@@ -15,7 +15,7 @@ public class CategoriaService {
     private CategoriaRepository repo;
 
     public List<Categoria> listar() {
-        return repo.findAll();
+        return repo.findByEstadoTrue();
     }
 
     public Categoria buscarPorId(Integer id) {
@@ -35,11 +35,14 @@ public class CategoriaService {
         return repo.save(categoria);
     }
 
+    // Soft delete: solo se marca como inactiva
     public boolean eliminar(Integer id) {
-        if (!repo.existsById(id)) {
+        Categoria c = repo.findById(id).orElse(null);
+        if (c == null) {
             return false;
         }
-        repo.deleteById(id);
+        c.setEstado(false);
+        repo.save(c);
         return true;
     }
 }
