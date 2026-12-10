@@ -1,5 +1,6 @@
 package com.cibertec.techstore.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,4 +13,5 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
     // Lo usará el login contra la base de datos
     Optional<Usuario> findByUsername(String username);
+    List<Usuario> findByEstadoTrue();
 }
