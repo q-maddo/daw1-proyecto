@@ -11,4 +11,6 @@ import com.cibertec.techstore.model.Proveedor;
 public interface ProveedorRepository extends JpaRepository<Proveedor, Integer> {
 
     List<Proveedor> findByRazonSocialContainingIgnoreCaseOrRucContaining(String razonSocial, String ruc);
+    
+    List<Proveedor> findByEstadoTrue();
 }
