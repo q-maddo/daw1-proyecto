@@ -61,6 +61,9 @@ public class ClienteService {
             return false;
         }
         c.setEstado(false);
+        
+        if (c.getUsuario() != null) c.getUsuario().setEstado(false);
+        
         repo.save(c);
         return true;
     }
