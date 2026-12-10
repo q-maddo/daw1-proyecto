@@ -34,7 +34,7 @@ public class Cliente {
 
     // Usuario con el que el cliente inicia sesión (no se muestra en el JSON)
     @JsonIgnore
-    @OneToOne
+    @OneToOne(cascade = CascadeType.MERGE)
     @JoinColumn(name = "id_usuario")
     private Usuario usuario;
 }
