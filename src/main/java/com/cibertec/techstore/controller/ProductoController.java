@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import com.cibertec.techstore.dto.HistorialPrecioDTO;
 import com.cibertec.techstore.dto.ProductoAdmin;
 import com.cibertec.techstore.dto.ProductoRequest;
 import com.cibertec.techstore.service.ProductoService;
@@ -26,6 +27,7 @@ public class ProductoController {
     private ProductoService service;
 
     // Lista con filtros. Ej: /api/productos?texto=lap&categoriaId=1&estado=BAJO&page=1&size=8
+    // estado: TODOS (solo activos), ACTIVO, INACTIVO (pestaña Desactivados), BAJO o AGOTADO
     // Compras usa: /api/productos?proveedorId=1&estado=ACTIVO&size=100
     @GetMapping
     public ResponseEntity<?> listar(
@@ -74,6 +76,13 @@ public class ProductoController {
         return p == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(p);
     }
 
+    // Historial de cambios de precio (venta y compra), el más reciente primero
+    @GetMapping("/{id}/historial-precios")
+    public ResponseEntity<List<HistorialPrecioDTO>> historialPrecios(@PathVariable Integer id) {
+        List<HistorialPrecioDTO> h = service.historialPrecios(id);
+        return h == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(h);
+    }
+
     // Nuevo producto. Con registrarStockInicial=true y stockInicial>0 nace con stock y deja su ENTRADA en el Kardex
     @PostMapping
     public ResponseEntity<?> agregar(@RequestBody ProductoRequest req, Authentication auth) {
@@ -95,9 +104,10 @@ public class ProductoController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> actualizar(@PathVariable Integer id, @RequestBody ProductoRequest req) {
+    public ResponseEntity<?> actualizar(@PathVariable Integer id, @RequestBody ProductoRequest req,
+                                        Authentication auth) {
         try {
-            ProductoAdmin p = service.actualizar(id, req);
+            ProductoAdmin p = service.actualizar(id, req, auth.getName());
             return p == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(p);
         } catch (IllegalArgumentException e) {
             return error(e);
