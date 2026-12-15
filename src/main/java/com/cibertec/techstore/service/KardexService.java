@@ -1,6 +1,7 @@
 package com.cibertec.techstore.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +50,7 @@ public class KardexService {
         k.setProducto(producto);
         k.setUsuario(usuario);
         k.setTipoMovimiento(tipo);
-        k.setFecha(LocalDate.now());
+        k.setFecha(LocalDateTime.now());
         k.setOrigen(origen);
         k.setDocumentoRef(documentoRef);
         k.setCantidad(cantidad);
