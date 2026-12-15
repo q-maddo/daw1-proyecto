@@ -13,6 +13,7 @@ public class ProductoRequest {
 
     private String codigoSku;
     private String nombre;
+    private String marca;
     private String tipo;
     private String descripcion;
     private String imagenUrl;
