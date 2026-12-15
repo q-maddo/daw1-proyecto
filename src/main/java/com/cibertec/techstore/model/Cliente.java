@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "clientes")
 @Getter
@@ -31,6 +33,9 @@ public class Cliente {
 
     @Column(name = "estado", nullable = false)
     private Boolean estado = true;
+    
+    @Column(name = "fecha_registro", nullable = false, updatable = false)
+    private LocalDateTime fechaRegistro = LocalDateTime.now();
 
     // Usuario con el que el cliente inicia sesión (no se muestra en el JSON)
     @JsonIgnore
