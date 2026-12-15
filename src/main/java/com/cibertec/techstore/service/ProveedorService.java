@@ -14,13 +14,24 @@ public class ProveedorService {
     @Autowired
     private ProveedorRepository repo;
 
-    public List<Proveedor> listar() {
-        return repo.findByEstadoTrue();
+    public List<Proveedor> listar(String vista) {
+        boolean activos = !"DESACTIVADOS".equalsIgnoreCase(vista);
+        return repo.findAll().stream().filter(p -> p.getEstado() == activos).toList();
     }
 
-    public List<Proveedor> buscar(String texto) {
+    public List<Proveedor> buscar(String texto, String vista) {
+        boolean activos = !"DESACTIVADOS".equalsIgnoreCase(vista);
         return repo.findByRazonSocialContainingIgnoreCaseOrRucContaining(texto, texto)
-                .stream().filter(Proveedor::getEstado).toList();
+                .stream().filter(p -> p.getEstado() == activos).toList();
+    }
+
+    public Proveedor cambiarEstado(Integer id, boolean activo) {
+        Proveedor p = repo.findById(id).orElse(null);
+        if (p == null) {
+            return null;
+        }
+        p.setEstado(activo);
+        return repo.save(p);
     }
 
     public Proveedor buscarPorId(Integer id) {
