@@ -46,10 +46,20 @@ public class PedidoController {
         }
     }
 
-    // ADMIN: todos los pedidos (se amplía en la fase E)
+    // ADMIN: pedidos con filtros. Ej: /api/pedidos?estado=PAGADO&texto=maria&rango=30DIAS&page=1
+    // rango: HOY, 30DIAS, ANIO o TODO. Trae los conteos del pipeline en "conteos".
     @GetMapping
-    public List<PedidoDetalle> listar() {
-        return service.listar();
+    public ResponseEntity<?> listar(
+            @RequestParam(defaultValue = "TODOS") String estado,
+            @RequestParam(required = false) String texto,
+            @RequestParam(defaultValue = "30DIAS") String rango,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "8") int size) {
+        try {
+            return ResponseEntity.ok(service.listarAdmin(estado, texto, rango, page, size));
+        } catch (IllegalArgumentException e) {
+            return error(e);
+        }
     }
 
     // Detalle de un pedido (el cliente solo ve los suyos)
