@@ -69,6 +69,9 @@ public class CompraService {
 
     @Autowired
     private KardexService kardexService;
+    
+    @Autowired
+    private AvisoStockService avisoService;
 
     // ================= CONSULTAS =================
 
@@ -165,6 +168,7 @@ public class CompraService {
             productoRepo.save(p);
             kardexService.registrar(p, usuario, "ENTRADA", "COMPRA", compra.getNumeroComprobante(),
                     l.cantidad(), anterior, anterior + l.cantidad(), compra.getId(), null);
+            avisoService.notificar(p);
             movimientos.add(new MovimientoCompra(p.getNombre(), l.cantidad(), anterior, anterior + l.cantidad()));
         }
 
