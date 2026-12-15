@@ -15,5 +15,6 @@ public class PedidoRequest {
     private String distrito;
     private String telefonoContacto;
     private String metodoPago;          // TARJETA, YAPE o EFECTIVO
+    private String codigoCupon;         // opcional
     private List<CarritoItem> items;
 }
