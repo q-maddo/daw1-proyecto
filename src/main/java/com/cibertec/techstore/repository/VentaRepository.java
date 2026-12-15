@@ -1,5 +1,6 @@
 package com.cibertec.techstore.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -34,4 +35,15 @@ public interface VentaRepository extends JpaRepository<Venta, Integer> {
     Page<VentaResumen> buscarAdmin(@Param("texto") String texto,
                                    @Param("desde") LocalDateTime desde,
                                    Pageable pageable);
+    
+    long countByIdCupon(Integer idCupon);
+
+    @Query("SELECT COALESCE(SUM(v.descuento), 0) FROM Venta v WHERE v.idCupon = :id")
+    BigDecimal descuentoOtorgado(@Param("id") Integer id);
+
+    @Query("SELECT COALESCE(SUM(v.subtotal), 0) FROM Venta v WHERE v.idCupon = :id")
+    BigDecimal gravadaPorCupon(@Param("id") Integer id);
+
+    @Query("SELECT COALESCE(SUM(dv.cantidad * dv.producto.precioCompra), 0) FROM DetalleVenta dv WHERE dv.venta.idCupon = :id")
+    BigDecimal costoPorCupon(@Param("id") Integer id);
 }
