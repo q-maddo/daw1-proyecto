@@ -1,6 +1,7 @@
 package com.cibertec.techstore.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,13 +20,22 @@ public class ProveedorController {
     private ProveedorService service;
 
     @GetMapping
-    public List<Proveedor> listar() {
-        return service.listar();
+    public List<Proveedor> listar(@RequestParam(defaultValue = "ACTIVOS") String vista) {
+        return service.listar(vista);
     }
 
     @GetMapping("/buscar")
-    public List<Proveedor> buscar(@RequestParam String texto) {
-        return service.buscar(texto);
+    public List<Proveedor> buscar(@RequestParam String texto, @RequestParam(defaultValue = "ACTIVOS") String vista) {
+        return service.buscar(texto, vista);
+    }
+
+    @PatchMapping("/{id}/estado")
+    public ResponseEntity<?> cambiarEstado(@PathVariable Integer id, @RequestBody Map<String, Boolean> body) {
+        if (body.get("activo") == null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Indica activo: true o false"));
+        }
+        Proveedor p = service.cambiarEstado(id, body.get("activo"));
+        return p == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(p);
     }
 
     @GetMapping("/{id}")
