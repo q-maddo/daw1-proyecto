@@ -106,4 +106,12 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
          + "ORDER BY (p.stock - p.stockMinimo), p.nombre")
     List<Producto> stockBajoCritico();
     
+    // Productos que se ven en la tienda: él y su categoría activos
+    @Query("SELECT p FROM Producto p WHERE p.estado = true AND p.categoria.estado = true")
+    List<Producto> visibles();
+
+    // Unidades vendidas por producto (para "Más relevantes")
+    @Query("SELECT dv.producto.id, COALESCE(SUM(dv.cantidad), 0) FROM DetalleVenta dv GROUP BY dv.producto.id")
+    List<Object[]> vendidosPorProducto();
+    
 }
