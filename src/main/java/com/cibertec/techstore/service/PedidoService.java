@@ -36,6 +36,7 @@ import com.cibertec.techstore.repository.UsuarioRepository;
 import com.cibertec.techstore.repository.VentaRepository;
 import com.cibertec.techstore.util.Calculo;
 import com.cibertec.techstore.util.Validar;
+import com.cibertec.techstore.util.Rango;
 
 @Service
 public class PedidoService {
@@ -101,27 +102,11 @@ public class PedidoService {
     // CLIENTE: sus pedidos. estado = null o "TODOS" trae todos. "page" empieza en 1.
     public PaginaConConteos<PedidoResumen> misPedidos(String username, String estado, int page, int size) {
         Cliente cliente = clienteDe(username);
-        String filtro = (estado == null || estado.isBlank() || estado.equalsIgnoreCase("TODOS"))
-                ? null : estado.trim().toUpperCase();
-        if (filtro != null && !ESTADOS.contains(filtro)) {
-            throw new IllegalArgumentException("Estado no válido. Usa PENDIENTE, PAGADO, ENTREGADO o CANCELADO");
-        }
         int tam = Math.min(Math.max(1, size), 50);
-        Page<Pedido> pagina = repo.misPedidos(cliente.getId(), filtro, PageRequest.of(Math.max(1, page) - 1, tam));
-
-        // Conteos para los botones de filtro (siempre de todos sus pedidos)
-        Map<String, Long> conteos = new LinkedHashMap<>();
-        conteos.put("TODOS", 0L);
-        ESTADOS.forEach(s -> conteos.put(s, 0L));
-        long todos = 0;
-        for (Object[] fila : repo.conteoPorEstado(cliente.getId())) {
-            long n = ((Number) fila[1]).longValue();
-            conteos.put((String) fila[0], n);
-            todos += n;
-        }
-        conteos.put("TODOS", todos);
-
-        return new PaginaConConteos<>(PaginaDTO.de(pagina.map(this::resumen)), conteos);
+        Page<Pedido> pagina = repo.misPedidos(cliente.getId(), estadoFiltro(estado),
+                PageRequest.of(Math.max(1, page) - 1, tam));
+        return new PaginaConConteos<>(PaginaDTO.de(pagina.map(this::resumen)),
+                armarConteos(repo.conteoPorEstado(cliente.getId())));
     }
 
     // Devuelve null si no existe o si es de otro cliente
@@ -136,9 +121,15 @@ public class PedidoService {
         return detalle(p);
     }
 
-    // ADMIN: todos los pedidos (en la fase E pasa a tener filtros y página)
-    public List<PedidoDetalle> listar() {
-        return repo.findAllByOrderByIdDesc().stream().map(this::detalle).toList();
+    // ADMIN: todos los pedidos, con filtros. Los conteos del pipeline son siempre de todos los pedidos.
+    // texto busca por N° de pedido (acepta "PED-1002"), nombre del cliente o N° de boleta.
+    public PaginaConConteos<PedidoResumen> listarAdmin(String estado, String texto, String rango,
+                                                       int page, int size) {
+        int tam = Math.min(Math.max(1, size), 100);
+        Page<Pedido> pagina = repo.buscarAdmin(estadoFiltro(estado), Validar.busquedaPedido(texto),
+                Rango.desde(rango), PageRequest.of(Math.max(1, page) - 1, tam));
+        return new PaginaConConteos<>(PaginaDTO.de(pagina.map(this::resumen)),
+                armarConteos(repo.conteoGlobalPorEstado()));
     }
 
     // ================= ACCIONES =================
@@ -339,5 +330,32 @@ public class PedidoService {
             d.setBoleta(ventaRepo.findById(p.getIdVenta()).map(Venta::getNumeroComprobante).orElse(null));
         }
         return d;
+    }
+    
+    // null o "TODOS" = sin filtro; si no, valida que sea un estado real
+    private String estadoFiltro(String estado) {
+        if (estado == null || estado.isBlank() || estado.equalsIgnoreCase("TODOS")) {
+            return null;
+        }
+        String e = estado.trim().toUpperCase();
+        if (!ESTADOS.contains(e)) {
+            throw new IllegalArgumentException("Estado no válido. Usa PENDIENTE, PAGADO, ENTREGADO o CANCELADO");
+        }
+        return e;
+    }
+
+    // Arma {TODOS, PENDIENTE, PAGADO, ENTREGADO, CANCELADO} con ceros donde no hay pedidos
+    private Map<String, Long> armarConteos(List<Object[]> filas) {
+        Map<String, Long> conteos = new LinkedHashMap<>();
+        conteos.put("TODOS", 0L);
+        ESTADOS.forEach(s -> conteos.put(s, 0L));
+        long todos = 0;
+        for (Object[] fila : filas) {
+            long n = ((Number) fila[1]).longValue();
+            conteos.put((String) fila[0], n);
+            todos += n;
+        }
+        conteos.put("TODOS", todos);
+        return conteos;
     }
 }
