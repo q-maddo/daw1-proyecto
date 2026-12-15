@@ -35,7 +35,7 @@ public class VentaService {
         v.setCliente(pedido.getCliente());
         v.setUsuario(usuario);
         v.setTipoComprobante("BOLETA");
-        v.setNumeroComprobante("B001-" + String.format("%04d", repo.count() + 1));
+        v.setNumeroComprobante("B001-" + String.format("%06d", repo.count() + 1));
         v.setFecha(LocalDate.now());
         v.setSubtotal(pedido.getSubtotal());
         v.setIgv(pedido.getIgv());
