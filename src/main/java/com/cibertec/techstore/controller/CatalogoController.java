@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.cibertec.techstore.dto.CategoriaCatalogo;
-import com.cibertec.techstore.dto.PaginaDTO;
+import com.cibertec.techstore.dto.PaginaCatalogo;
 import com.cibertec.techstore.dto.ProductoCatalogo;
 import com.cibertec.techstore.dto.ResumenCatalogo;
 import com.cibertec.techstore.service.CatalogoService;
@@ -23,20 +23,19 @@ public class CatalogoController {
     @Autowired
     private CatalogoService service;
 
-    // Lista de la tienda. Ej: /api/catalogo?categoriaId=2&precioMax=500&soloStock=true&orden=precioAsc&page=1
-    // También sirve para las sugerencias del buscador: /api/catalogo?texto=lap&size=5
+
     @GetMapping
     public ResponseEntity<?> listar(
             @RequestParam(required = false) String texto,
             @RequestParam(required = false) Integer categoriaId,
+            @RequestParam(required = false) List<String> marca,
+            @RequestParam(required = false) BigDecimal precioMin,
             @RequestParam(required = false) BigDecimal precioMax,
-            @RequestParam(defaultValue = "false") boolean soloStock,
             @RequestParam(defaultValue = "relevancia") String orden,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "8") int size) {
+            @RequestParam(defaultValue = "9") int size) {
         try {
-            PaginaDTO<ProductoCatalogo> pagina =
-                    service.listar(texto, categoriaId, precioMax, soloStock, orden, page, size);
+            PaginaCatalogo pagina = service.listar(texto, categoriaId, marca, precioMin, precioMax, orden, page, size);
             return ResponseEntity.ok(pagina);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
