@@ -51,6 +51,23 @@ public class Pedido {
     // Id de la venta que se crea al pagar (null mientras esté pendiente)
     @Column(name = "id_venta")
     private Integer idVenta;
+    
+    // Datos del checkout
+    @Column(name = "distrito", length = 60, nullable = false)
+    private String distrito = "";
+
+    @Column(name = "telefono_contacto", length = 20, nullable = false)
+    private String telefonoContacto = "";
+
+    // Línea de tiempo del pedido (null mientras no ocurra)
+    @Column(name = "fecha_pago")
+    private LocalDateTime fechaPago;
+
+    @Column(name = "fecha_entrega")
+    private LocalDateTime fechaEntrega;
+
+    @Column(name = "fecha_cancelacion")
+    private LocalDateTime fechaCancelacion;
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<DetallePedido> detalles = new ArrayList<>();
