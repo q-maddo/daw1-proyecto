@@ -83,13 +83,14 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
     @Query("SELECT COUNT(p) FROM Producto p WHERE p.estado = true AND p.stock <= p.stockMinimo")
     long contarStockBajo();
 
-    // Lista del admin. Filtros opcionales; estado: TODOS, ACTIVO, INACTIVO, BAJO (en o bajo el mínimo) o AGOTADO
+    // Lista del admin. Filtros opcionales; estado: TODOS (solo activos), ACTIVO, INACTIVO (pestaña Desactivados),
+    // BAJO (en o bajo el mínimo) o AGOTADO
     @Query("SELECT p FROM Producto p WHERE "
          + "(:texto IS NULL OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :texto, '%')) "
          + "     OR LOWER(p.codigoSku) LIKE LOWER(CONCAT('%', :texto, '%'))) "
          + "AND (:categoriaId IS NULL OR p.categoria.id = :categoriaId) "
          + "AND (:proveedorId IS NULL OR p.proveedor.id = :proveedorId) "
-         + "AND (:estado = 'TODOS' "
+         + "AND ((:estado = 'TODOS' AND p.estado = true) "
          + "     OR (:estado = 'ACTIVO' AND p.estado = true) "
          + "     OR (:estado = 'INACTIVO' AND p.estado = false) "
          + "     OR (:estado = 'BAJO' AND p.estado = true AND p.stock <= p.stockMinimo) "
