@@ -3,12 +3,26 @@ package com.cibertec.techstore.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.cibertec.techstore.dto.CarritoCalculo;
+import com.cibertec.techstore.dto.CarritoItem;
+import com.cibertec.techstore.dto.ItemPedidoDTO;
+import com.cibertec.techstore.dto.LineaCarrito;
+import com.cibertec.techstore.dto.PaginaConConteos;
+import com.cibertec.techstore.dto.PaginaDTO;
+import com.cibertec.techstore.dto.PedidoDetalle;
+import com.cibertec.techstore.dto.PedidoRequest;
+import com.cibertec.techstore.dto.PedidoResumen;
 import com.cibertec.techstore.model.Cliente;
 import com.cibertec.techstore.model.DetallePedido;
 import com.cibertec.techstore.model.Pedido;
@@ -19,9 +33,15 @@ import com.cibertec.techstore.repository.ClienteRepository;
 import com.cibertec.techstore.repository.PedidoRepository;
 import com.cibertec.techstore.repository.ProductoRepository;
 import com.cibertec.techstore.repository.UsuarioRepository;
+import com.cibertec.techstore.repository.VentaRepository;
+import com.cibertec.techstore.util.Calculo;
+import com.cibertec.techstore.util.Validar;
 
 @Service
 public class PedidoService {
+
+    private static final List<String> ESTADOS = List.of("PENDIENTE", "PAGADO", "ENTREGADO", "CANCELADO");
+    private static final List<String> METODOS = List.of("TARJETA", "YAPE", "EFECTIVO");
 
     @Autowired
     private PedidoRepository repo;
@@ -36,23 +56,76 @@ public class PedidoService {
     private UsuarioRepository usuarioRepo;
 
     @Autowired
+    private VentaRepository ventaRepo;
+
+    @Autowired
     private VentaService ventaService;
 
     @Autowired
     private KardexService kardexService;
 
-    // ADMIN: todos los pedidos
-    public List<Pedido> listar() {
-        return repo.findAllByOrderByIdDesc();
+    // ================= CARRITO =================
+
+    // Calcula el carrito con precios y stock reales. No guarda nada.
+    // Si pides más de lo que hay, ajusta la cantidad y lo avisa. Si un producto ya no está, lo quita y avisa.
+    public CarritoCalculo calcular(List<CarritoItem> items) {
+        List<LineaCarrito> lineas = new ArrayList<>();
+        List<String> avisos = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+
+        for (Map.Entry<Integer, Integer> e : juntar(items).entrySet()) {
+            Producto p = productoRepo.findById(e.getKey()).filter(this::visible).orElse(null);
+            if (p == null) {
+                avisos.add("Un producto del carrito ya no está disponible");
+                continue;
+            }
+            int cantidad = Math.min(e.getValue(), p.getStock());
+            if (p.getStock() == 0) {
+                avisos.add(p.getNombre() + " está agotado");
+            } else if (cantidad < e.getValue()) {
+                avisos.add("De " + p.getNombre() + " solo hay " + p.getStock() + " unidades");
+            }
+            BigDecimal sub = p.getPrecioVenta().multiply(BigDecimal.valueOf(cantidad)).setScale(2, RoundingMode.HALF_UP);
+            lineas.add(new LineaCarrito(p.getId(), p.getCodigoSku(), p.getNombre(),
+                    p.getCategoria().getNombre(), p.getImagenUrl(), p.getStock(),
+                    Calculo.estadoStock(p.getStock(), p.getStockMinimo()),
+                    cantidad, p.getPrecioVenta(), sub));
+            subtotal = subtotal.add(sub);
+        }
+        BigDecimal igv = Calculo.igv(subtotal);
+        return new CarritoCalculo(lineas, subtotal, igv, subtotal.add(igv), avisos);
     }
 
-    // CLIENTE: solo los suyos
-    public List<Pedido> misPedidos(String username) {
-        return repo.findByClienteIdOrderByIdDesc(clienteDe(username).getId());
+    // ================= CONSULTAS =================
+
+    // CLIENTE: sus pedidos. estado = null o "TODOS" trae todos. "page" empieza en 1.
+    public PaginaConConteos<PedidoResumen> misPedidos(String username, String estado, int page, int size) {
+        Cliente cliente = clienteDe(username);
+        String filtro = (estado == null || estado.isBlank() || estado.equalsIgnoreCase("TODOS"))
+                ? null : estado.trim().toUpperCase();
+        if (filtro != null && !ESTADOS.contains(filtro)) {
+            throw new IllegalArgumentException("Estado no válido. Usa PENDIENTE, PAGADO, ENTREGADO o CANCELADO");
+        }
+        int tam = Math.min(Math.max(1, size), 50);
+        Page<Pedido> pagina = repo.misPedidos(cliente.getId(), filtro, PageRequest.of(Math.max(1, page) - 1, tam));
+
+        // Conteos para los botones de filtro (siempre de todos sus pedidos)
+        Map<String, Long> conteos = new LinkedHashMap<>();
+        conteos.put("TODOS", 0L);
+        ESTADOS.forEach(s -> conteos.put(s, 0L));
+        long todos = 0;
+        for (Object[] fila : repo.conteoPorEstado(cliente.getId())) {
+            long n = ((Number) fila[1]).longValue();
+            conteos.put((String) fila[0], n);
+            todos += n;
+        }
+        conteos.put("TODOS", todos);
+
+        return new PaginaConConteos<>(PaginaDTO.de(pagina.map(this::resumen)), conteos);
     }
 
     // Devuelve null si no existe o si es de otro cliente
-    public Pedido buscarPorId(Integer id, String username, boolean esAdmin) {
+    public PedidoDetalle buscarPorId(Integer id, String username, boolean esAdmin) {
         Pedido p = repo.findById(id).orElse(null);
         if (p == null) {
             return null;
@@ -60,71 +133,73 @@ public class PedidoService {
         if (!esAdmin && !p.getCliente().getId().equals(clienteDe(username).getId())) {
             return null;
         }
-        return p;
+        return detalle(p);
     }
 
-    // "Finalizar compra": guarda el pedido PENDIENTE. Todavía NO mueve el stock.
+    // ADMIN: todos los pedidos (en la fase E pasa a tener filtros y página)
+    public List<PedidoDetalle> listar() {
+        return repo.findAllByOrderByIdDesc().stream().map(this::detalle).toList();
+    }
+
+    // ================= ACCIONES =================
+
+    // "Confirmar pedido": guarda el pedido PENDIENTE. Todavía NO mueve el stock.
     @Transactional
-    public Pedido crear(Pedido pedido, String username) {
+    public PedidoDetalle crear(PedidoRequest req, String username) {
         Cliente cliente = clienteDe(username);
 
-        if (pedido.getMetodoPago() == null || pedido.getMetodoPago().isBlank()) {
-            throw new IllegalArgumentException("Debe elegir un método de pago");
-        }
-        if (pedido.getDireccionEnvio() == null || pedido.getDireccionEnvio().isBlank()) {
-            throw new IllegalArgumentException("Debe indicar la dirección de envío");
-        }
-        if (pedido.getDetalles() == null || pedido.getDetalles().isEmpty()) {
-            throw new IllegalArgumentException("El carrito está vacío");
+        String direccion = Validar.requerido(req.getDireccionEnvio(), "La dirección de envío");
+        String distrito = Validar.requerido(req.getDistrito(), "El distrito");
+        String telefono = Validar.telefono(req.getTelefonoContacto());
+        String metodo = Validar.requerido(req.getMetodoPago(), "El método de pago").toUpperCase();
+        if (!METODOS.contains(metodo)) {
+            throw new IllegalArgumentException("Método de pago no válido. Usa TARJETA, YAPE o EFECTIVO");
         }
 
-        pedido.setId(null);
+        Pedido pedido = new Pedido();
         pedido.setCliente(cliente);
         pedido.setFecha(LocalDateTime.now());
         pedido.setEstadoPedido("PENDIENTE");
-        pedido.setIdVenta(null);
+        pedido.setMetodoPago(metodo);
+        pedido.setDireccionEnvio(direccion);
+        pedido.setDistrito(distrito);
+        pedido.setTelefonoContacto(telefono);
 
         BigDecimal subtotal = BigDecimal.ZERO;
-        for (DetallePedido d : pedido.getDetalles()) {
-            if (d.getProducto() == null || d.getProducto().getId() == null) {
-                throw new IllegalArgumentException("Un producto del carrito no es válido");
-            }
-            if (d.getCantidad() == null || d.getCantidad() <= 0) {
-                throw new IllegalArgumentException("La cantidad debe ser mayor a 0");
-            }
-            Producto p = productoRepo.findById(d.getProducto().getId())
-                .orElseThrow(() -> new IllegalArgumentException("El producto no existe"));
-            if (!p.getEstado()) {
+        for (Map.Entry<Integer, Integer> e : juntar(req.getItems()).entrySet()) {
+            Producto p = productoRepo.findById(e.getKey())
+                .orElseThrow(() -> new IllegalArgumentException("Un producto del carrito no existe"));
+            if (!visible(p)) {
                 throw new IllegalArgumentException("El producto " + p.getNombre() + " ya no está disponible");
             }
-            if (p.getStock() < d.getCantidad()) {
+            if (p.getStock() < e.getValue()) {
                 throw new IllegalArgumentException("Stock insuficiente de " + p.getNombre()
                     + ". Disponible: " + p.getStock());
             }
-
             // El precio lo pone el servidor, nunca lo que mande el navegador
-            BigDecimal precio = p.getPrecioVenta();
-            BigDecimal sub = precio.multiply(BigDecimal.valueOf(d.getCantidad())).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal sub = p.getPrecioVenta().multiply(BigDecimal.valueOf(e.getValue())).setScale(2, RoundingMode.HALF_UP);
 
-            d.setId(null);
+            DetallePedido d = new DetallePedido();
             d.setPedido(pedido);
             d.setProducto(p);
-            d.setPrecioUnitario(precio);
+            d.setCantidad(e.getValue());
+            d.setPrecioUnitario(p.getPrecioVenta());
             d.setSubtotal(sub);
+            pedido.getDetalles().add(d);
             subtotal = subtotal.add(sub);
         }
 
-        BigDecimal igv = subtotal.multiply(new BigDecimal("0.18")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal igv = Calculo.igv(subtotal);
         pedido.setSubtotal(subtotal);
         pedido.setIgv(igv);
         pedido.setTotal(subtotal.add(igv));
-        return repo.save(pedido);
+        return detalle(repo.save(pedido));
     }
 
     // Pago simulado: aquí recién se crea la venta, se descuenta el stock y se escribe el kardex.
     // Todo va en una transacción: si algo falla, no queda nada a medias.
     @Transactional
-    public Pedido pagar(Integer id, String username) {
+    public PedidoDetalle pagar(Integer id, String username) {
         Pedido pedido = obtener(id, username, false);
         if (!"PENDIENTE".equals(pedido.getEstadoPedido())) {
             throw new IllegalArgumentException("Solo se pueden pagar pedidos pendientes");
@@ -155,36 +230,64 @@ public class PedidoService {
 
         pedido.setEstadoPedido("PAGADO");
         pedido.setIdVenta(venta.getId());
-        return repo.save(pedido);
+        pedido.setFechaPago(LocalDateTime.now());
+        return detalle(repo.save(pedido));
     }
 
     // Solo se cancela si sigue PENDIENTE (aún no se descontó stock)
     @Transactional
-    public Pedido cancelar(Integer id, String username, boolean esAdmin) {
+    public PedidoDetalle cancelar(Integer id, String username, boolean esAdmin) {
         Pedido pedido = obtener(id, username, esAdmin);
         if (!"PENDIENTE".equals(pedido.getEstadoPedido())) {
             throw new IllegalArgumentException("Solo se pueden cancelar pedidos pendientes");
         }
         pedido.setEstadoPedido("CANCELADO");
-        return repo.save(pedido);
+        pedido.setFechaCancelacion(LocalDateTime.now());
+        return detalle(repo.save(pedido));
     }
 
     // ADMIN: marca el pedido pagado como entregado
     @Transactional
-    public Pedido entregar(Integer id) {
+    public PedidoDetalle entregar(Integer id) {
         Pedido pedido = repo.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("El pedido no existe"));
         if (!"PAGADO".equals(pedido.getEstadoPedido())) {
             throw new IllegalArgumentException("Solo se entregan pedidos pagados");
         }
         pedido.setEstadoPedido("ENTREGADO");
-        return repo.save(pedido);
+        pedido.setFechaEntrega(LocalDateTime.now());
+        return detalle(repo.save(pedido));
+    }
+
+    // ================= AUXILIARES =================
+
+    // Un producto se puede comprar si él y su categoría están activos
+    private boolean visible(Producto p) {
+        return p.getEstado() && p.getCategoria().getEstado();
+    }
+
+    // Valida las líneas y suma las cantidades si un producto viene repetido
+    private Map<Integer, Integer> juntar(List<CarritoItem> items) {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("El carrito está vacío");
+        }
+        Map<Integer, Integer> cantidades = new LinkedHashMap<>();
+        for (CarritoItem i : items) {
+            if (i.getProductoId() == null) {
+                throw new IllegalArgumentException("Un producto del carrito no es válido");
+            }
+            if (i.getCantidad() == null || i.getCantidad() <= 0) {
+                throw new IllegalArgumentException("La cantidad debe ser mayor a 0");
+            }
+            cantidades.merge(i.getProductoId(), i.getCantidad(), Integer::sum);
+        }
+        return cantidades;
     }
 
     // Busca el pedido o lanza error si no existe o no es del cliente
     private Pedido obtener(Integer id, String username, boolean esAdmin) {
-        Pedido p = buscarPorId(id, username, esAdmin);
-        if (p == null) {
+        Pedido p = repo.findById(id).orElse(null);
+        if (p == null || (!esAdmin && !p.getCliente().getId().equals(clienteDe(username).getId()))) {
             throw new IllegalArgumentException("El pedido no existe");
         }
         return p;
@@ -193,5 +296,48 @@ public class PedidoService {
     private Cliente clienteDe(String username) {
         return clienteRepo.findByUsuarioUsername(username)
             .orElseThrow(() -> new IllegalArgumentException("Tu usuario no tiene un cliente asociado"));
+    }
+
+    private String nombreCliente(Cliente c) {
+        return (c.getNombres() + " " + (c.getApellidos() == null ? "" : c.getApellidos())).trim();
+    }
+
+    private PedidoResumen resumen(Pedido p) {
+        PedidoResumen r = new PedidoResumen();
+        r.setId(p.getId());
+        r.setCliente(nombreCliente(p.getCliente()));
+        r.setFecha(p.getFecha());
+        r.setCantidadItems(p.getDetalles().stream().mapToInt(DetallePedido::getCantidad).sum());
+        r.setTotal(p.getTotal());
+        r.setEstadoPedido(p.getEstadoPedido());
+        r.setMetodoPago(p.getMetodoPago());
+        r.setImagenUrl(p.getDetalles().isEmpty() ? null : p.getDetalles().get(0).getProducto().getImagenUrl());
+        return r;
+    }
+
+    private PedidoDetalle detalle(Pedido p) {
+        PedidoDetalle d = new PedidoDetalle();
+        d.setId(p.getId());
+        d.setCliente(nombreCliente(p.getCliente()));
+        d.setFecha(p.getFecha());
+        d.setEstadoPedido(p.getEstadoPedido());
+        d.setMetodoPago(p.getMetodoPago());
+        d.setDireccionEnvio(p.getDireccionEnvio());
+        d.setDistrito(p.getDistrito());
+        d.setTelefonoContacto(p.getTelefonoContacto());
+        d.setItems(p.getDetalles().stream().map(x -> new ItemPedidoDTO(
+                x.getProducto().getCodigoSku(), x.getProducto().getNombre(), x.getProducto().getImagenUrl(),
+                x.getCantidad(), x.getPrecioUnitario(), x.getSubtotal())).toList());
+        d.setSubtotal(p.getSubtotal());
+        d.setIgv(p.getIgv());
+        d.setTotal(p.getTotal());
+        d.setFechaPago(p.getFechaPago());
+        d.setFechaEntrega(p.getFechaEntrega());
+        d.setFechaCancelacion(p.getFechaCancelacion());
+        d.setIdVenta(p.getIdVenta());
+        if (p.getIdVenta() != null) {
+            d.setBoleta(ventaRepo.findById(p.getIdVenta()).map(Venta::getNumeroComprobante).orElse(null));
+        }
+        return d;
     }
 }
