@@ -29,4 +29,6 @@ public class PedidoDetalle {
     private LocalDateTime fechaCancelacion;
     private String boleta;             // N° de la boleta, null mientras no se pague
     private Integer idVenta;
+    private String codigoCupon;
+    private BigDecimal descuento;      // sin IGV
 }
