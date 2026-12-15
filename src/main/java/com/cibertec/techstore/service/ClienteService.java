@@ -13,6 +13,7 @@ import com.cibertec.techstore.model.Usuario;
 import com.cibertec.techstore.repository.ClienteRepository;
 import com.cibertec.techstore.repository.TipoUsuarioRepository;
 import com.cibertec.techstore.repository.UsuarioRepository;
+import com.cibertec.techstore.util.Validar;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -78,12 +79,12 @@ public class ClienteService {
     // Registro desde la tienda: crea el usuario (rol CLIENTE) y el cliente en una sola transacción
     @Transactional
     public Cliente registrar(Map<String, String> datos) {
-        String username = texto(datos, "username");
-        String password = texto(datos, "password");
-        String nombres = texto(datos, "nombres");
+        String username = Validar.requerido(texto(datos, "username"), "El usuario");
+        String password = Validar.password(texto(datos, "password"));
+        String nombres = Validar.requerido(texto(datos, "nombres"), "Los nombres");
         String apellidos = texto(datos, "apellidos");
-        String dniRuc = texto(datos, "dniRuc");
-        String telefono = texto(datos, "telefono");
+        String dniRuc = Validar.documento(texto(datos, "dniRuc"));
+        String telefono = Validar.telefono(texto(datos, "telefono"));
 
         if (username.isEmpty() || password.isEmpty() || nombres.isEmpty() || dniRuc.isEmpty()) {
             throw new IllegalArgumentException("Usuario, clave, nombres y DNI/RUC son obligatorios");
