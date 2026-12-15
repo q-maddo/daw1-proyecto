@@ -8,7 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import com.cibertec.techstore.model.Usuario;
 import com.cibertec.techstore.service.ClienteService;
+import com.cibertec.techstore.service.UsuarioService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -18,15 +20,17 @@ public class AuthController {
     @Autowired
     private ClienteService clienteService;
 
-    // El front lo usa después del login para saber quién es y qué rol tiene
+    @Autowired
+    private UsuarioService usuarioService;
+
     @GetMapping("/me")
     public Map<String, String> me(Authentication auth) {
         String rol = auth.getAuthorities().iterator().next().getAuthority().replace("ROLE_", "");
-        return Map.of("username", auth.getName(), "rol", rol);
+        Usuario u = usuarioService.registrarAcceso(auth.getName());
+        return Map.of("username", u.getUsername(), "nombreCompleto", u.getNombreCompleto(), "rol", rol);
     }
 
-    // Registro público de clientes nuevos (no pide login)
-    // JSON: username, password, nombres, apellidos, dniRuc, telefono
+
     @PostMapping("/registro")
     public ResponseEntity<?> registro(@RequestBody Map<String, String> datos) {
         try {
