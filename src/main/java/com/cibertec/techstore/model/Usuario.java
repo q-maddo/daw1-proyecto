@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "usuarios")
 @Getter
@@ -34,4 +36,7 @@ public class Usuario {
 
     @Column(name = "estado", nullable = false)
     private Boolean estado = true;
+    
+    @Column(name = "ultimo_acceso")
+    private LocalDateTime ultimoAcceso;
 }
