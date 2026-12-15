@@ -1,7 +1,7 @@
 package com.cibertec.techstore.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +35,7 @@ public class Venta {
     private String numeroComprobante;
 
     @Column(name = "fecha", nullable = false)
-    private LocalDate fecha;
+    private LocalDateTime fecha;
 
     @Column(name = "subtotal", nullable = false)
     private BigDecimal subtotal;
