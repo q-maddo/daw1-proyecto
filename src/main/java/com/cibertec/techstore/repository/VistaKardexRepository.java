@@ -16,9 +16,9 @@ import com.cibertec.techstore.model.VistaKardex;
 public interface VistaKardexRepository extends JpaRepository<VistaKardex, Integer> {
 
     // Filtros opcionales: si llegan null, no se aplican. El texto busca en producto, SKU y documento.
-    String FILTRO =
-          "FROM VistaKardex v WHERE v.fecha >= :desde "
-        + "AND (:tipo IS NULL OR v.tipoMovimiento = :tipo) "
+	String FILTRO =
+	      "FROM VistaKardex v WHERE v.fecha >= :desde AND v.fecha < :hasta "
+	    + "AND (:tipo IS NULL OR v.tipoMovimiento = :tipo) "
         + "AND (:origen IS NULL OR v.origen = :origen) "
         + "AND (:texto IS NULL OR LOWER(v.producto) LIKE LOWER(CONCAT('%', :texto, '%')) "
         + "  OR LOWER(v.codigoSku) LIKE LOWER(CONCAT('%', :texto, '%')) "
@@ -28,15 +28,17 @@ public interface VistaKardexRepository extends JpaRepository<VistaKardex, Intege
     @Query(value = "SELECT v " + FILTRO + " ORDER BY v.fecha DESC, v.id DESC",
            countQuery = "SELECT COUNT(v) " + FILTRO)
     Page<VistaKardex> buscar(@Param("texto") String texto,
-                             @Param("desde") LocalDateTime desde,
-                             @Param("tipo") String tipo,
-                             @Param("origen") String origen,
-                             Pageable pageable);
+            @Param("desde") LocalDateTime desde,
+            @Param("hasta") LocalDateTime hasta,
+            @Param("tipo") String tipo,
+            @Param("origen") String origen,
+            Pageable pageable);
 
     // Unidades por tipo de movimiento de todo lo filtrado (para entradas, salidas y neto)
     @Query("SELECT v.tipoMovimiento, COALESCE(SUM(v.cantidad), 0L) " + FILTRO + " GROUP BY v.tipoMovimiento")
     List<Object[]> totales(@Param("texto") String texto,
-                           @Param("desde") LocalDateTime desde,
-                           @Param("tipo") String tipo,
-                           @Param("origen") String origen);
+            @Param("desde") LocalDateTime desde,
+            @Param("hasta") LocalDateTime hasta,
+            @Param("tipo") String tipo,
+            @Param("origen") String origen);
 }
