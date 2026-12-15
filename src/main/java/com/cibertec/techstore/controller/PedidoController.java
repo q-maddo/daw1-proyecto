@@ -1,9 +1,11 @@
 package com.cibertec.techstore.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -54,10 +56,12 @@ public class PedidoController {
             @RequestParam(defaultValue = "TODOS") String estado,
             @RequestParam(required = false) String texto,
             @RequestParam(defaultValue = "30DIAS") String rango,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "8") int size) {
         try {
-            return ResponseEntity.ok(service.listarAdmin(estado, texto, rango, page, size));
+            return ResponseEntity.ok(service.listarAdmin(estado, texto, rango, desde, hasta, page, size));
         } catch (IllegalArgumentException e) {
             return error(e);
         }
