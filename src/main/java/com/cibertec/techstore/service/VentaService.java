@@ -57,6 +57,8 @@ public class VentaService {
         d.setSubtotal(v.getSubtotal());
         d.setIgv(v.getIgv());
         d.setTotal(v.getTotal());
+        d.setCodigoCupon(v.getCodigoCupon());
+        d.setDescuento(v.getDescuento());
         return d;
     }
 
@@ -72,6 +74,9 @@ public class VentaService {
         v.setSubtotal(pedido.getSubtotal());
         v.setIgv(pedido.getIgv());
         v.setTotal(pedido.getTotal());
+        v.setIdCupon(pedido.getIdCupon());
+        v.setCodigoCupon(pedido.getCodigoCupon());
+        v.setDescuento(pedido.getDescuento());
 
         for (DetallePedido dp : pedido.getDetalles()) {
             DetalleVenta dv = new DetalleVenta();
