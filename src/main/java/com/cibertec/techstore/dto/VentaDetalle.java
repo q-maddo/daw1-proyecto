@@ -22,4 +22,6 @@ public class VentaDetalle {
     private BigDecimal subtotal;
     private BigDecimal igv;
     private BigDecimal total;
+    private String codigoCupon;
+    private BigDecimal descuento;
 }
