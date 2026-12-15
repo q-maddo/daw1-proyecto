@@ -31,6 +31,9 @@ public class Producto {
     @Column(name = "nombre", length = 150, nullable = false)
     private String nombre;
 
+    @Column(name = "marca", length = 50, nullable = false)
+    private String marca;
+
     @Column(name = "tipo", length = 20, nullable = false)
     private String tipo;
 
