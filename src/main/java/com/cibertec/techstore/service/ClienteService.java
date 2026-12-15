@@ -34,12 +34,29 @@ public class ClienteService {
     private PasswordEncoder passwordEncoder;
 
 
-    public List<Cliente> listar() {
-        return repo.findAll().stream().filter(Cliente::getEstado).toList();
+    // vista: ACTIVOS (por defecto) o DESACTIVADOS
+    public List<Cliente> listar(String vista) {
+        boolean activos = !"DESACTIVADOS".equalsIgnoreCase(vista);
+        return repo.findAll().stream().filter(c -> c.getEstado() == activos).toList();
     }
 
-    public List<Cliente> buscar(String texto) {
-        return repo.buscarPorTexto(texto).stream().filter(Cliente::getEstado).toList();
+    public List<Cliente> buscar(String texto, String vista) {
+        boolean activos = !"DESACTIVADOS".equalsIgnoreCase(vista);
+        return repo.buscarPorTexto(texto).stream().filter(c -> c.getEstado() == activos).toList();
+    }
+
+    // Desactivar o reactivar. Si tiene cuenta de acceso, se activa o desactiva junto con él.
+    @Transactional
+    public Cliente cambiarEstado(Integer id, boolean activo) {
+        Cliente c = repo.findById(id).orElse(null);
+        if (c == null) {
+            return null;
+        }
+        c.setEstado(activo);
+        if (c.getUsuario() != null) {
+            c.getUsuario().setEstado(activo);
+        }
+        return repo.save(c);
     }
 
     public Cliente buscarPorId(Integer id) {
