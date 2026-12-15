@@ -1,6 +1,7 @@
 package com.cibertec.techstore.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,13 +20,23 @@ public class ClienteController {
     private ClienteService service;
 
     @GetMapping
-    public List<Cliente> listar() {
-        return service.listar();
+    public List<Cliente> listar(@RequestParam(defaultValue = "ACTIVOS") String vista) {
+        return service.listar(vista);
     }
 
     @GetMapping("/buscar")
-    public List<Cliente> buscar(@RequestParam String texto) {
-        return service.buscar(texto);
+    public List<Cliente> buscar(@RequestParam String texto, @RequestParam(defaultValue = "ACTIVOS") String vista) {
+        return service.buscar(texto, vista);
+    }
+
+    // Desactivar o reactivar. Body: {"activo": true}
+    @PatchMapping("/{id}/estado")
+    public ResponseEntity<?> cambiarEstado(@PathVariable Integer id, @RequestBody Map<String, Boolean> body) {
+        if (body.get("activo") == null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Indica activo: true o false"));
+        }
+        Cliente c = service.cambiarEstado(id, body.get("activo"));
+        return c == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(c);
     }
 
     @GetMapping("/{id}")
