@@ -1,6 +1,6 @@
 package com.cibertec.techstore.model;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -31,7 +31,7 @@ public class Kardex {
     private TipoMovimiento tipoMovimiento;
 
     @Column(name = "fecha", nullable = false)
-    private LocalDate fecha;
+    private LocalDateTime fecha;
 
     @Column(name = "origen", length = 50, nullable = false)
     private String origen;
