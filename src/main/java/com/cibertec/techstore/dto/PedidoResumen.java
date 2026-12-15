@@ -19,4 +19,5 @@ public class PedidoResumen {
     private String estadoPedido;
     private String metodoPago;
     private String imagenUrl;          // del primer producto
+    private String codigoCupon;
 }
