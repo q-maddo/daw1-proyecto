@@ -3,6 +3,9 @@ package com.cibertec.techstore.controller;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -27,12 +30,14 @@ public class KardexController {
     public ResponseEntity<?> listar(
             @RequestParam(required = false) String texto,
             @RequestParam(defaultValue = "30DIAS") String rango,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(defaultValue = "TODOS") String tipo,
             @RequestParam(defaultValue = "TODOS") String origen,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         try {
-            return ResponseEntity.ok(service.listar(texto, rango, tipo, origen, page, size));
+            return ResponseEntity.ok(service.listar(texto, rango, desde, hasta, tipo, origen, page, size));
         } catch (IllegalArgumentException e) {
             return error(e);
         }
@@ -43,10 +48,12 @@ public class KardexController {
     public ResponseEntity<?> exportar(
             @RequestParam(required = false) String texto,
             @RequestParam(defaultValue = "30DIAS") String rango,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(defaultValue = "TODOS") String tipo,
             @RequestParam(defaultValue = "TODOS") String origen) {
         try {
-            byte[] csv = service.exportar(texto, rango, tipo, origen).getBytes(StandardCharsets.UTF_8);
+            byte[] csv = service.exportar(texto, rango, desde, hasta, tipo, origen).getBytes(StandardCharsets.UTF_8);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"kardex.csv\"")
                     .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
