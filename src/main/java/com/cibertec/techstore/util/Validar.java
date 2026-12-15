@@ -44,4 +44,19 @@ public class Validar {
         }
         return valor;
     }
+    
+    // Texto de búsqueda: null si viene vacío
+    public static String busqueda(String valor) {
+        return (valor == null || valor.isBlank()) ? null : valor.trim();
+    }
+
+    // Igual que busqueda, pero "PED-1002" se busca como 1002
+    public static String busquedaPedido(String valor) {
+        String v = busqueda(valor);
+        if (v != null && v.toUpperCase().startsWith("PED-")) {
+            v = v.substring(4).trim();
+            return v.isEmpty() ? null : v;
+        }
+        return v;
+    }
 }
