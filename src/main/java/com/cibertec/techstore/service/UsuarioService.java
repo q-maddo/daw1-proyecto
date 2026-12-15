@@ -10,6 +10,7 @@ import com.cibertec.techstore.repository.UsuarioRepository;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 
 @Service
 public class UsuarioService {
@@ -46,6 +47,7 @@ public class UsuarioService {
             return null;
         }
         usuario.setId(id);
+        usuario.setUltimoAcceso(actual.getUltimoAcceso());
         // Si no se envía clave nueva, se conserva la que ya tenía
         if (usuario.getPassword() == null || usuario.getPassword().isBlank()) {
             usuario.setPassword(actual.getPassword());
@@ -64,5 +66,15 @@ public class UsuarioService {
         u.setEstado(false);
         repo.save(u);
         return true;
+    }
+    
+    // Se llama una vez al iniciar sesión (GET /api/auth/me)
+    public Usuario registrarAcceso(String username) {
+        Usuario u = repo.findByUsername(username).orElse(null);
+        if (u != null) {
+            u.setUltimoAcceso(LocalDateTime.now());
+            repo.save(u);
+        }
+        return u;
     }
 }
