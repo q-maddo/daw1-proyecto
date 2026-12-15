@@ -2,6 +2,7 @@ package com.cibertec.techstore.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,15 +12,19 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.cibertec.techstore.dto.HistorialPrecioDTO;
 import com.cibertec.techstore.dto.PaginaDTO;
 import com.cibertec.techstore.dto.PaginaProductos;
 import com.cibertec.techstore.dto.ProductoAdmin;
 import com.cibertec.techstore.dto.ProductoRequest;
 import com.cibertec.techstore.model.Categoria;
+import com.cibertec.techstore.model.HistorialPrecio;
 import com.cibertec.techstore.model.Producto;
 import com.cibertec.techstore.model.Proveedor;
 import com.cibertec.techstore.model.Usuario;
 import com.cibertec.techstore.repository.CategoriaRepository;
+import com.cibertec.techstore.repository.HistorialPrecioRepository;
+import com.cibertec.techstore.repository.KardexRepository;
 import com.cibertec.techstore.repository.ProductoRepository;
 import com.cibertec.techstore.repository.ProveedorRepository;
 import com.cibertec.techstore.repository.UsuarioRepository;
@@ -46,9 +51,15 @@ public class ProductoService {
     @Autowired
     private KardexService kardexService;
 
+    @Autowired
+    private KardexRepository kardexRepo;
+
+    @Autowired
+    private HistorialPrecioRepository historialRepo;
+
     // ================= CONSULTAS =================
 
-    // "page" empieza en 1. estado: TODOS (por defecto), ACTIVO, INACTIVO, BAJO o AGOTADO
+    // "page" empieza en 1. estado: TODOS (por defecto, solo activos), ACTIVO, INACTIVO (Desactivados), BAJO o AGOTADO
     public PaginaProductos listar(String texto, Integer categoriaId, Integer proveedorId,
                                   String estado, int page, int size) {
         int tam = Math.min(Math.max(1, size), 100);
@@ -65,6 +76,17 @@ public class ProductoService {
 
     public ProductoAdmin buscarPorId(Integer id) {
         return repo.findById(id).map(this::convertir).orElse(null);
+    }
+
+    // "Historial de cambios de precio" del formulario. Devuelve null si el producto no existe.
+    public List<HistorialPrecioDTO> historialPrecios(Integer id) {
+        if (!repo.existsById(id)) {
+            return null;
+        }
+        return historialRepo.findByProductoIdOrderByFechaDescIdDesc(id).stream()
+                .map(h -> new HistorialPrecioDTO(h.getFecha(), h.getCampo(), h.getValorAnterior(),
+                        h.getValorNuevo(), h.getUsuario().getNombreCompleto()))
+                .toList();
     }
 
     // ================= ALTA Y EDICIÓN =================
@@ -93,9 +115,10 @@ public class ProductoService {
         return convertir(p);
     }
 
-    // El SKU y el stock no se cambian desde aquí
+    // El SKU y el stock no se cambian desde aquí.
+    // Si cambia el precio de compra o el de venta, cada cambio deja una fila en historial_precio.
     @Transactional
-    public ProductoAdmin actualizar(Integer id, ProductoRequest r) {
+    public ProductoAdmin actualizar(Integer id, ProductoRequest r, String username) {
         Producto p = repo.findById(id).orElse(null);
         if (p == null) {
             return null;
@@ -107,8 +130,15 @@ public class ProductoService {
                 || (r.getStockInicial() != null && r.getStockInicial() != 0)) {
             throw new IllegalArgumentException("El stock solo cambia con compras y ventas");
         }
+        BigDecimal compraAntes = p.getPrecioCompra();
+        BigDecimal ventaAntes = p.getPrecioVenta();
+
         aplicar(p, r);
-        return convertir(repo.save(p));
+        p = repo.save(p);
+
+        registrarCambioPrecio(p, "PRECIO_VENTA", ventaAntes, p.getPrecioVenta(), username);
+        registrarCambioPrecio(p, "PRECIO_COMPRA", compraAntes, p.getPrecioCompra(), username);
+        return convertir(p);
     }
 
     // Activar o desactivar (soft delete y reactivación)
@@ -143,10 +173,11 @@ public class ProductoService {
                         PageRequest.of(0, 100000, Sort.by("codigoSku"))).getContent();
 
         StringBuilder sb = new StringBuilder("\uFEFF");   // BOM para que Excel lea bien las tildes
-        sb.append("SKU,Producto,Categoría,Proveedor,Costo,Precio,Stock,Mínimo,Activo\n");
+        sb.append("SKU,Producto,Marca,Categoría,Proveedor,Costo,Precio,Stock,Mínimo,Activo\n");
         for (Producto p : lista) {
             sb.append(csv(p.getCodigoSku())).append(',')
               .append(csv(p.getNombre())).append(',')
+              .append(csv(p.getMarca())).append(',')
               .append(csv(p.getCategoria().getNombre())).append(',')
               .append(csv(p.getProveedor().getRazonSocial())).append(',')
               .append(p.getPrecioCompra()).append(',')
@@ -199,7 +230,13 @@ public class ProductoService {
             throw new IllegalArgumentException("La URL de la imagen admite hasta 300 caracteres");
         }
 
+        String marca = Validar.requerido(r.getMarca(), "La marca");
+        if (marca.length() > 50) {
+            throw new IllegalArgumentException("La marca admite hasta 50 caracteres");
+        }
+
         p.setNombre(Validar.requerido(r.getNombre(), "El nombre"));
+        p.setMarca(marca);
         p.setTipo(tipo);
         p.setDescripcion(descripcion == null || descripcion.isEmpty() ? null : descripcion);
         p.setImagenUrl(imagen);
@@ -208,6 +245,23 @@ public class ProductoService {
         p.setPrecioCompra(compra);
         p.setPrecioVenta(venta);
         p.setStockMinimo(r.getStockMinimo());
+    }
+
+    // Guarda una fila en historial_precio solo si el valor realmente cambió
+    private void registrarCambioPrecio(Producto p, String campo, BigDecimal anterior, BigDecimal nuevo, String username) {
+        if (anterior.compareTo(nuevo) == 0) {
+            return;
+        }
+        Usuario u = usuarioRepo.findByUsername(username)
+            .orElseThrow(() -> new IllegalArgumentException("Usuario no válido"));
+        HistorialPrecio h = new HistorialPrecio();
+        h.setProducto(p);
+        h.setUsuario(u);
+        h.setFecha(LocalDateTime.now());
+        h.setCampo(campo);
+        h.setValorAnterior(anterior);
+        h.setValorNuevo(nuevo);
+        historialRepo.save(h);
     }
 
     // Regla del toggle: no se puede mandar stock inicial si no se activó la opción
@@ -250,6 +304,7 @@ public class ProductoService {
         d.setId(p.getId());
         d.setCodigoSku(p.getCodigoSku());
         d.setNombre(p.getNombre());
+        d.setMarca(p.getMarca());
         d.setTipo(p.getTipo());
         d.setDescripcion(p.getDescripcion());
         d.setImagenUrl(p.getImagenUrl());
@@ -270,6 +325,7 @@ public class ProductoService {
                 : Math.min(100, (int) Math.round(stock * 100.0 / (min * 3))));
         d.setCantidadSugerida(Math.max(1, min * 3 - stock));
         d.setActivo(p.getEstado());
+        d.setEvolucionStock(kardexRepo.evolucionStock(p.getId()));
         return d;
     }
 }
