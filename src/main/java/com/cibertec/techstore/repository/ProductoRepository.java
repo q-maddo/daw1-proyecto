@@ -75,4 +75,34 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
     List<Producto> relacionados(@Param("id") Integer id,
                                 @Param("categoriaId") Integer categoriaId,
                                 Pageable pageable);
+    
+    boolean existsByCodigoSku(String codigoSku);
+
+    long countByEstadoTrue();
+
+    @Query("SELECT COUNT(p) FROM Producto p WHERE p.estado = true AND p.stock <= p.stockMinimo")
+    long contarStockBajo();
+
+    // Lista del admin. Filtros opcionales; estado: TODOS, ACTIVO, INACTIVO, BAJO (en o bajo el mínimo) o AGOTADO
+    @Query("SELECT p FROM Producto p WHERE "
+         + "(:texto IS NULL OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :texto, '%')) "
+         + "     OR LOWER(p.codigoSku) LIKE LOWER(CONCAT('%', :texto, '%'))) "
+         + "AND (:categoriaId IS NULL OR p.categoria.id = :categoriaId) "
+         + "AND (:proveedorId IS NULL OR p.proveedor.id = :proveedorId) "
+         + "AND (:estado = 'TODOS' "
+         + "     OR (:estado = 'ACTIVO' AND p.estado = true) "
+         + "     OR (:estado = 'INACTIVO' AND p.estado = false) "
+         + "     OR (:estado = 'BAJO' AND p.estado = true AND p.stock <= p.stockMinimo) "
+         + "     OR (:estado = 'AGOTADO' AND p.estado = true AND p.stock = 0))")
+    Page<Producto> buscarAdmin(@Param("texto") String texto,
+                               @Param("categoriaId") Integer categoriaId,
+                               @Param("proveedorId") Integer proveedorId,
+                               @Param("estado") String estado,
+                               Pageable pageable);
+
+    // Para "Reponer ahora": los más críticos primero (los que más pasan por debajo de su mínimo)
+    @Query("SELECT p FROM Producto p WHERE p.estado = true AND p.stock <= p.stockMinimo "
+         + "ORDER BY (p.stock - p.stockMinimo), p.nombre")
+    List<Producto> stockBajoCritico();
+    
 }
