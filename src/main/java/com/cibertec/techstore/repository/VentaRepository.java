@@ -46,4 +46,7 @@ public interface VentaRepository extends JpaRepository<Venta, Integer> {
 
     @Query("SELECT COALESCE(SUM(dv.cantidad * dv.producto.precioCompra), 0) FROM DetalleVenta dv WHERE dv.venta.idCupon = :id")
     BigDecimal costoPorCupon(@Param("id") Integer id);
+    
+    // Boletas del período (Reportes)
+    List<Venta> findByFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(LocalDateTime desde, LocalDateTime hasta);
 }
