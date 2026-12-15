@@ -22,11 +22,12 @@ public class PedidoController {
     @Autowired
     private PedidoService service;
 
-    // Carrito: precios, stock, subtotal, IGV y total. Body: [{productoId, cantidad}]
+    // Carrito: precios, stock, descuento, IGV y total. Body: [{productoId, cantidad}]. Cupón opcional: ?cupon=SOFT20
     @PostMapping("/calcular")
-    public ResponseEntity<?> calcular(@RequestBody List<CarritoItem> items) {
+    public ResponseEntity<?> calcular(@RequestBody List<CarritoItem> items,
+                                      @RequestParam(required = false) String cupon) {
         try {
-            return ResponseEntity.ok(service.calcular(items));
+            return ResponseEntity.ok(service.calcular(items, cupon));
         } catch (IllegalArgumentException e) {
             return error(e);
         }
