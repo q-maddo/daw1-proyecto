@@ -68,6 +68,16 @@ public class Pedido {
 
     @Column(name = "fecha_cancelacion")
     private LocalDateTime fechaCancelacion;
+    
+    @Column(name = "id_cupon")
+    private Integer idCupon;
+
+    @Column(name = "codigo_cupon", length = 30)
+    private String codigoCupon;
+
+    // Monto descontado, sin IGV
+    @Column(name = "descuento", nullable = false)
+    private BigDecimal descuento = BigDecimal.ZERO;
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<DetallePedido> detalles = new ArrayList<>();
