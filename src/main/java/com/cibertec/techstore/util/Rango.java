@@ -20,4 +20,17 @@ public class Rango {
             default -> throw new IllegalArgumentException("Rango no válido. Usa HOY, 7DIAS, 30DIAS, MES, ANIO o TODO");
         };
     }
+    
+    // Si el usuario eligió fecha "Desde", manda sobre el rango rápido
+    public static LocalDateTime desde(String rango, LocalDate desde) {
+        return desde != null ? desde.atStartOfDay() : desde(rango);
+    }
+
+    // "Hasta" incluye todo ese día. Sin fecha, no hay tope.
+    public static LocalDateTime hasta(LocalDate desde, LocalDate hasta) {
+        if (desde != null && hasta != null && hasta.isBefore(desde)) {
+            throw new IllegalArgumentException("La fecha Hasta no puede ser anterior a la fecha Desde");
+        }
+        return hasta == null ? LocalDateTime.of(2999, 12, 31, 0, 0) : hasta.plusDays(1).atStartOfDay();
+    }
 }
