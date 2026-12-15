@@ -64,15 +64,17 @@ public class PedidoService {
 
     @Autowired
     private KardexService kardexService;
+    
+    @Autowired
+    private CuponService cuponService;
 
     // ================= CARRITO =================
 
-    // Calcula el carrito con precios y stock reales. No guarda nada.
-    // Si pides más de lo que hay, ajusta la cantidad y lo avisa. Si un producto ya no está, lo quita y avisa.
-    public CarritoCalculo calcular(List<CarritoItem> items) {
+    public CarritoCalculo calcular(List<CarritoItem> items, String cupon) {
         List<LineaCarrito> lineas = new ArrayList<>();
+        List<CuponService.Linea> lins = new ArrayList<>();
         List<String> avisos = new ArrayList<>();
-        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal bruto = BigDecimal.ZERO;
 
         for (Map.Entry<Integer, Integer> e : juntar(items).entrySet()) {
             Producto p = productoRepo.findById(e.getKey()).filter(this::visible).orElse(null);
@@ -91,10 +93,25 @@ public class PedidoService {
                     p.getCategoria().getNombre(), p.getImagenUrl(), p.getStock(),
                     Calculo.estadoStock(p.getStock(), p.getStockMinimo()),
                     cantidad, p.getPrecioVenta(), sub));
-            subtotal = subtotal.add(sub);
+            lins.add(new CuponService.Linea(p, sub, cantidad));
+            bruto = bruto.add(sub);
         }
-        BigDecimal igv = Calculo.igv(subtotal);
-        return new CarritoCalculo(lineas, subtotal, igv, subtotal.add(igv), avisos);
+
+        BigDecimal desc = BigDecimal.ZERO;
+        String codigo = null;
+        String errorCupon = null;
+        if (cupon != null && !cupon.isBlank()) {
+            try {
+                CuponService.Aplicado a = cuponService.evaluar(cupon, lins);
+                desc = a.descuento();
+                codigo = a.cupon().getCodigo();
+            } catch (IllegalArgumentException ex) {
+                errorCupon = ex.getMessage();
+            }
+        }
+        BigDecimal gravada = bruto.subtract(desc);
+        BigDecimal igv = Calculo.igv(gravada);
+        return new CarritoCalculo(lineas, gravada, igv, gravada.add(igv), avisos, bruto, desc, codigo, errorCupon);
     }
 
     // ================= CONSULTAS =================
@@ -157,6 +174,7 @@ public class PedidoService {
         pedido.setTelefonoContacto(telefono);
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        List<CuponService.Linea> lins = new ArrayList<>();
         for (Map.Entry<Integer, Integer> e : juntar(req.getItems()).entrySet()) {
             Producto p = productoRepo.findById(e.getKey())
                 .orElseThrow(() -> new IllegalArgumentException("Un producto del carrito no existe"));
@@ -177,13 +195,23 @@ public class PedidoService {
             d.setPrecioUnitario(p.getPrecioVenta());
             d.setSubtotal(sub);
             pedido.getDetalles().add(d);
+            lins.add(new CuponService.Linea(p, sub, e.getValue()));
             subtotal = subtotal.add(sub);
         }
 
-        BigDecimal igv = Calculo.igv(subtotal);
-        pedido.setSubtotal(subtotal);
+        BigDecimal desc = BigDecimal.ZERO;
+        if (req.getCodigoCupon() != null && !req.getCodigoCupon().isBlank()) {
+            CuponService.Aplicado a = cuponService.evaluar(req.getCodigoCupon(), lins);
+            desc = a.descuento();
+            pedido.setIdCupon(a.cupon().getId());
+            pedido.setCodigoCupon(a.cupon().getCodigo());
+            pedido.setDescuento(desc);
+        }
+        BigDecimal gravada = subtotal.subtract(desc);
+        BigDecimal igv = Calculo.igv(gravada);
+        pedido.setSubtotal(gravada);
         pedido.setIgv(igv);
-        pedido.setTotal(subtotal.add(igv));
+        pedido.setTotal(gravada.add(igv));
         return detalle(repo.save(pedido));
     }
 
@@ -194,6 +222,9 @@ public class PedidoService {
         Pedido pedido = obtener(id, username, false);
         if (!"PENDIENTE".equals(pedido.getEstadoPedido())) {
             throw new IllegalArgumentException("Solo se pueden pagar pedidos pendientes");
+        }
+        if (pedido.getIdCupon() != null) {
+            cuponService.verificarUsos(pedido.getIdCupon());
         }
         Usuario usuario = usuarioRepo.findByUsername(username)
             .orElseThrow(() -> new IllegalArgumentException("Usuario no válido"));
@@ -303,6 +334,7 @@ public class PedidoService {
         r.setEstadoPedido(p.getEstadoPedido());
         r.setMetodoPago(p.getMetodoPago());
         r.setImagenUrl(p.getDetalles().isEmpty() ? null : p.getDetalles().get(0).getProducto().getImagenUrl());
+        r.setCodigoCupon(p.getCodigoCupon());
         return r;
     }
 
@@ -326,6 +358,8 @@ public class PedidoService {
         d.setFechaEntrega(p.getFechaEntrega());
         d.setFechaCancelacion(p.getFechaCancelacion());
         d.setIdVenta(p.getIdVenta());
+        d.setCodigoCupon(p.getCodigoCupon());
+        d.setDescuento(p.getDescuento());
         if (p.getIdVenta() != null) {
             d.setBoleta(ventaRepo.findById(p.getIdVenta()).map(Venta::getNumeroComprobante).orElse(null));
         }
