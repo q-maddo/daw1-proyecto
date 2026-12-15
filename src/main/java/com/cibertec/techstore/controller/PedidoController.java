@@ -9,7 +9,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import com.cibertec.techstore.model.Pedido;
+import com.cibertec.techstore.dto.CarritoItem;
+import com.cibertec.techstore.dto.PedidoDetalle;
+import com.cibertec.techstore.dto.PedidoRequest;
 import com.cibertec.techstore.service.PedidoService;
 
 @RestController
@@ -20,30 +22,52 @@ public class PedidoController {
     @Autowired
     private PedidoService service;
 
-    // ADMIN: todos los pedidos
-    @GetMapping
-    public List<Pedido> listar() {
-        return service.listar();
+    // Carrito: precios, stock, subtotal, IGV y total. Body: [{productoId, cantidad}]
+    @PostMapping("/calcular")
+    public ResponseEntity<?> calcular(@RequestBody List<CarritoItem> items) {
+        try {
+            return ResponseEntity.ok(service.calcular(items));
+        } catch (IllegalArgumentException e) {
+            return error(e);
+        }
     }
 
-    // CLIENTE: sus pedidos ("Mis pedidos")
+    // CLIENTE: "Mis pedidos". Ej: /api/pedidos/mis?estado=PENDIENTE&page=1&size=6
     @GetMapping("/mis")
-    public List<Pedido> misPedidos(Authentication auth) {
-        return service.misPedidos(auth.getName());
+    public ResponseEntity<?> misPedidos(
+            @RequestParam(required = false) String estado,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "6") int size,
+            Authentication auth) {
+        try {
+            return ResponseEntity.ok(service.misPedidos(auth.getName(), estado, page, size));
+        } catch (IllegalArgumentException e) {
+            return error(e);
+        }
+    }
+
+    // ADMIN: todos los pedidos (se amplía en la fase E)
+    @GetMapping
+    public List<PedidoDetalle> listar() {
+        return service.listar();
     }
 
     // Detalle de un pedido (el cliente solo ve los suyos)
     @GetMapping("/{id}")
-    public ResponseEntity<Pedido> buscarPorId(@PathVariable Integer id, Authentication auth) {
-        Pedido p = service.buscarPorId(id, auth.getName(), esAdmin(auth));
-        return p == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(p);
+    public ResponseEntity<?> buscarPorId(@PathVariable Integer id, Authentication auth) {
+        try {
+            PedidoDetalle p = service.buscarPorId(id, auth.getName(), esAdmin(auth));
+            return p == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(p);
+        } catch (IllegalArgumentException e) {
+            return error(e);
+        }
     }
 
-    // Finalizar compra. Body: metodoPago, direccionEnvio y detalles [{producto:{id}, cantidad}]
+    // Confirmar pedido. Body: direccionEnvio, distrito, telefonoContacto, metodoPago, items
     @PostMapping
-    public ResponseEntity<?> crear(@RequestBody Pedido pedido, Authentication auth) {
+    public ResponseEntity<?> crear(@RequestBody PedidoRequest req, Authentication auth) {
         try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(pedido, auth.getName()));
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(req, auth.getName()));
         } catch (IllegalArgumentException e) {
             return error(e);
         }
