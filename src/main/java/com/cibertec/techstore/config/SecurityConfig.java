@@ -58,6 +58,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/pedidos/*/entregar").hasRole("ADMIN")
                 // El resto de pedidos (crear, mis pedidos, pagar, cancelar): CLIENTE o ADMIN
                 .requestMatchers("/api/pedidos/**").hasAnyRole("ADMIN", "CLIENTE")
+                // Avisos de stock: solo el cliente
+                .requestMatchers("/api/avisos/**").hasRole("CLIENTE")
                 // Todo lo demás (usuarios, productos, compras, ventas, kardex...) es solo ADMIN
                 .anyRequest().hasRole("ADMIN"))
             .httpBasic(Customizer.withDefaults());
