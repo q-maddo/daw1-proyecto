@@ -45,6 +45,16 @@ public class Venta {
 
     @Column(name = "total", nullable = false)
     private BigDecimal total;
+    
+    @Column(name = "id_cupon")
+    private Integer idCupon;
+
+    @Column(name = "codigo_cupon", length = 30)
+    private String codigoCupon;
+
+    // Monto descontado, sin IGV
+    @Column(name = "descuento", nullable = false)
+    private BigDecimal descuento = BigDecimal.ZERO;
 
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<DetalleVenta> detalles = new ArrayList<>();
