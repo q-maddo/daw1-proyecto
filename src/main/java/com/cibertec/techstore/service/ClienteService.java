@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.cibertec.techstore.dto.ClienteRequest;
 import com.cibertec.techstore.model.Cliente;
 import com.cibertec.techstore.model.TipoUsuario;
 import com.cibertec.techstore.model.Usuario;
@@ -66,6 +67,46 @@ public class ClienteService {
     public Cliente agregar(Cliente cliente) {
         cliente.setId(null);
         return repo.save(cliente);
+    }
+
+    // Alta desde el Directorio. Con crearCuenta = true crea tambien el usuario (rol CLIENTE)
+    // y lo enlaza a la ficha, todo en una sola transaccion.
+    @Transactional
+    public Cliente agregarConCuenta(ClienteRequest req) {
+        String nombres = Validar.requerido(req.getNombres(), "Los nombres");
+        String apellidos = req.getApellidos() == null ? "" : req.getApellidos().trim();
+        String dniRuc = Validar.documento(req.getDniRuc());
+        String telefono = Validar.telefono(req.getTelefono());
+        if (repo.existsByDniRuc(dniRuc)) {
+            throw new IllegalArgumentException("Ya existe un cliente con ese DNI/RUC");
+        }
+
+        Usuario u = null;
+        if (Boolean.TRUE.equals(req.getCrearCuenta())) {
+            String username = Validar.requerido(req.getUsername(), "El usuario");
+            Validar.password(req.getPassword());
+            if (usuarioRepo.findByUsername(username).isPresent()) {
+                throw new IllegalArgumentException("Ese nombre de usuario ya existe");
+            }
+            TipoUsuario tipo = tipoUsuarioRepo.findByNombre("CLIENTE")
+                .orElseThrow(() -> new IllegalArgumentException("No existe el rol CLIENTE"));
+            u = new Usuario();
+            u.setTipoUsuario(tipo);
+            u.setUsername(username);
+            u.setPassword(passwordEncoder.encode(req.getPassword()));
+            u.setNombreCompleto((nombres + " " + apellidos).trim());
+            u.setEstado(true);
+            u = usuarioRepo.save(u);
+        }
+
+        Cliente c = new Cliente();
+        c.setDniRuc(dniRuc);
+        c.setNombres(nombres);
+        c.setApellidos(apellidos);
+        c.setTelefono(telefono);
+        c.setEstado(true);
+        c.setUsuario(u);
+        return repo.save(c);
     }
 
     public Cliente actualizar(Integer id, Cliente cliente) {
