@@ -1,6 +1,7 @@
 package com.cibertec.techstore.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -42,4 +43,10 @@ public class Cliente {
     @OneToOne(cascade = CascadeType.MERGE)
     @JoinColumn(name = "id_usuario")
     private Usuario usuario;
+
+    // Solo lectura: el Directorio muestra "Cuenta de acceso" (null = sin cuenta)
+    @JsonProperty(value = "username", access = JsonProperty.Access.READ_ONLY)
+    public String getUsername() {
+        return usuario == null ? null : usuario.getUsername();
+    }
 }
