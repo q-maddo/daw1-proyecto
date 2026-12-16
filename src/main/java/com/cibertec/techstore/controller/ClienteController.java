@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import com.cibertec.techstore.dto.ClienteRequest;
 import com.cibertec.techstore.model.Cliente;
 import com.cibertec.techstore.service.ClienteService;
 
@@ -45,10 +46,14 @@ public class ClienteController {
         return c == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(c);
     }
 
+    // Body: {dniRuc, nombres, apellidos, telefono, crearCuenta?, username?, password?}
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Cliente agregar(@RequestBody Cliente cliente) {
-        return service.agregar(cliente);
+    public ResponseEntity<?> agregar(@RequestBody ClienteRequest req) {
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.agregarConCuenta(req));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}")
